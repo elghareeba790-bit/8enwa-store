@@ -1,0 +1,128 @@
+{
+  "products": [
+    {
+      "id": "prod-1796184756807",
+      "titleEn": "jlfn",
+      "titleAr": "jlfn",
+      "price": 64,
+      "image": "/uploads/1796184748328-WhatsApp-Image-2026-11-28-at-12-.jpg",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "gsm": "480 GSM Heavyweight Egyptian Cotton",
+      "gsmAr": "قطن مصري ثقيل 480 جرام",
+      "descEn": "",
+      "descAr": ""
+    },
+    {
+      "id": "prod-1796184723947",
+      "titleEn": "jsrngkjagrn",
+      "titleAr": "km gkj;",
+      "price": 54,
+      "image": "/images/hoodie-charcoal.jpg",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "gsm": "480 GSM Heavyweight Egyptian Cotton",
+      "gsmAr": "قطن مصري ثقيل 480 جرام",
+      "descEn": "",
+      "descAr": ""
+    }
+  ],
+  "orders": [
+    {
+      "id": "6ccdfbb7-5bac-4f87-a36e-0067cece542d",
+      "orderRef": "8NW-339524",
+      "createdAt": "2026-12-02T00:12:05.879Z",
+      "status": "cancelled",
+      "customer": {
+        "name": "لاى تى",
+        "phone": "01067480969",
+        "governorate": "cairo",
+        "governorateName": "القاهرة",
+        "address": "الاتهىنالا",
+        "payment": "cod"
+      },
+      "items": [
+        {
+          "id": "prod-1796170260256",
+          "titleAr": "نل",
+          "titleEn": "الانتكلام",
+          "colorAr": "أسود فحمي",
+          "colorEn": "Charcoal Black",
+          "size": "M",
+          "qty": 1,
+          "price": 5454
+        }
+      ],
+      "promoApplied": false,
+      "subtotal": 5454,
+      "discount": 0,
+      "shippingFee": 0,
+      "total": 5454
+    }
+  ],
+  "settings": {
+    "whatsappNumber": "201000000000",
+    "vodafoneCashNumber": "01000000000",
+    "googleSheetWebhook": "",
+    "brandEmail": "hello@8enwa.eg",
+    "adminPassword": "8enwa2026",
+    "instapayHandle": "8enwa@instapay"
+  },
+  "siteConfig": {
+    "brandNameEn": "8ENWA",
+    "brandNameAr": "غنوة",
+    "defaultLang": "ar",
+    "bgColor": "#ffffff",
+    "textColor": "#1f2021",
+    "accentColor": "#0e0f10",
+    "heroBgColor": "#161616",
+    "showSearch": true,
+    "showCart": true,
+    "showLangToggle": true,
+    "navHomeAr": "الرئيسية",
+    "navHomeEn": "Home",
+    "navShopAr": "المتجر",
+    "navShopEn": "Shop",
+    "navStoryAr": "حكايتنا",
+    "navStoryEn": "Our Story",
+    "navContactAr": "تواصل معنا",
+    "navContactEn": "Contact",
+    "showHero": true,
+    "showHeroImage": false,
+    "heroImage": "",
+    "heroKickerAr": "8ENWA — صنع مصري",
+    "heroKickerEn": "8ENWA — MADE IN EGYPT",
+    "heroTitleAr": "ملابس بتصميم عصري وروح فنية",
+    "heroTitleEn": "Modern Clothing With Artistic Soul",
+    "heroBtnShopAr": "المتجر",
+    "heroBtnShopEn": "Shop",
+    "heroBtnStoryAr": "حكايتنا",
+    "heroBtnStoryEn": "Our Story",
+    "showStory": true,
+    "storyTitleAr": "حكايتنا",
+    "storyTitleEn": "OUR STORY",
+    "storyTextAr": "احنا بنحول الفن الهادف و الجميل لملابس تناسب العصر الحديث",
+    "storyTextEn": "We turn meaningful, beautiful art into clothing made for the modern era.",
+    "storySubAr": "صنع مصري",
+    "storySubEn": "Made in Egypt",
+    "showCatalog": true,
+    "emptyCatalogAr": "لا توجد منتجات مضافة حالياً.",
+    "emptyCatalogEn": "No products added yet.",
+    "showFooter": true,
+    "footerAboutAr": "احنا بنحول الفن الهادف و الجميل لملابس تناسب العصر الحديث — صنع مصري.",
+    "footerAboutEn": "Turning meaningful, beautiful art into clothing made for the modern era — Made in Egypt.",
+    "footerRightsAr": "© 2026 8enwa (غنوة) — صنع مصري.",
+    "footerRightsEn": "© 2026 8enwa (غنوة) — Made in Egypt.",
+    "contactBodyAr": "للطلبات والاستفسارات تواصل معنا عبر واتساب أو البريد الإلكتروني: hello@8enwa.eg",
+    "contactBodyEn": "For orders and inquiries, contact us on WhatsApp or email: hello@8enwa.eg"
+  }
+}
