@@ -7,6 +7,7 @@ import SearchModal from './components/SearchModal';
 import AdminDashboard from './components/AdminDashboard';
 import { PolicyModal, ProductModal, SizeChartModal } from './components/ProductModal';
 import { TRANSLATIONS } from './data/translations';
+import { fetchProducts, fetchPublicSettings } from './lib/storeApi';
 
 export default function App() {
   const [lang, setLang] = useState('ar');
@@ -34,18 +35,12 @@ export default function App() {
 
   const loadStoreData = useCallback(async () => {
     try {
-      const [prodRes, setRes] = await Promise.all([
-        fetch('/api/products'),
-        fetch('/api/public-settings'),
+      const [prods, pubSettings] = await Promise.all([
+        fetchProducts(),
+        fetchPublicSettings(),
       ]);
-      if (prodRes.ok) {
-        const prodData = await prodRes.json();
-        setProducts(prodData.products || []);
-      }
-      if (setRes.ok) {
-        const setData = await setRes.json();
-        setPublicSettings(setData);
-      }
+      setProducts(prods);
+      setPublicSettings(pubSettings);
     } catch {
       // Ignore transient network errors on initial load
     }
