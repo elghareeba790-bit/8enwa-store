@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, MessageCircle, X } from 'lucide-react';
 import { GOVERNORATES } from '../data/products';
+import { createOrder } from '../lib/storeApi';
 
 export default function CheckoutModal({
   isOpen,
@@ -66,27 +67,19 @@ export default function CheckoutModal({
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer: {
-            ...form,
-            governorateName: lang === 'ar' ? selectedGov.nameAr : selectedGov.nameEn,
-          },
-          items,
-          promoApplied,
-          subtotal,
-          discount,
-          shippingFee,
-          total,
-        }),
+      const order = await createOrder({
+        customer: {
+          ...form,
+          governorateName: lang === 'ar' ? selectedGov.nameAr : selectedGov.nameEn,
+        },
+        items,
+        promoApplied,
+        subtotal,
+        discount,
+        shippingFee,
+        total,
       });
-      const data = await res.json();
-      if (!res.ok || !data.order) {
-        throw new Error(data.error || 'Order failed');
-      }
-      setConfirmedOrder(data.order);
+      setConfirmedOrder(order);
       onOrderComplete();
     } catch {
       setErrorMsg(lang === 'ar' ? 'تعذر إرسال الطلب، حاول مرة أخرى.' : 'Could not place order. Please try again.');

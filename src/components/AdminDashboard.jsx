@@ -16,6 +16,16 @@ import {
   Upload,
 } from 'lucide-react';
 
+import {
+  adminLogin,
+  compressImageToDataUrl,
+  deleteProduct,
+  fetchAdminOverview,
+  saveAdminSettings,
+  saveProduct,
+  updateOrderStatus,
+} from '../lib/storeApi';
+
 const ALL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
 const EMPTY_FORM = {
@@ -87,20 +97,12 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     if (!activeToken) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/overview', {
-        headers: { Authorization: `Bearer ${activeToken}` },
-      });
-      if (res.status === 401) {
-        sessionStorage.removeItem('8enwa_admin_token');
-        setToken('');
-        return;
-      }
-      const data = await res.json();
+      const data = await fetchAdminOverview();
       setProducts(data.products || []);
       setOrders(data.orders || []);
       setSettings((prev) => ({ ...prev, ...(data.settings || {}), newPassword: '' }));
     } catch {
-      showToast(isAr ? 'تعذر الاتصال بالسيرفر.' : 'Could not reach server.');
+      showToast(isAr ? 'تعذر الاتصال بقاعدة البيانات.' : 'Could not reach database.');
     } finally {
       setLoading(false);
     }
@@ -114,21 +116,16 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     e.preventDefault();
     setLoginError('');
     try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-      if (!res.ok) {
+      const tok = await adminLogin(password);
+      if (!tok) {
         setLoginError(isAr ? 'كلمة المرور غير صحيحة' : 'Incorrect password');
         return;
       }
-      const data = await res.json();
-      sessionStorage.setItem('8enwa_admin_token', data.token);
-      setToken(data.token);
+      sessionStorage.setItem('8enwa_admin_token', tok);
+      setToken(tok);
       setPassword('');
     } catch {
-      setLoginError(isAr ? 'تأكد أن السيرفر شغال (npm start)' : 'Make sure backend server is running');
+      setLoginError(isAr ? 'تعذر التحقق من كلمة المرور' : 'Could not verify password');
     }
   };
 
@@ -137,35 +134,19 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     setToken('');
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const res = await fetch('/api/admin/upload', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ filename: file.name, dataUrl: reader.result }),
-        });
-        const data = await res.json();
-        if (res.ok && data.url) {
-          setForm((prev) => ({ ...prev, image: data.url }));
-          showToast(isAr ? 'تم رفع الصورة بنجاح' : 'Image uploaded');
-        } else {
-          showToast(data.error || (isAr ? 'فشل رفع الصورة' : 'Upload failed'));
-        }
-      } catch {
-        showToast(isAr ? 'حدث خطأ أثناء الرفع' : 'Upload error');
-      } finally {
-        setUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setForm((prev) => ({ ...prev, image: dataUrl }));
+      showToast(isAr ? 'تم تجهيز الصورة بنجاح' : 'Image ready');
+    } catch {
+      showToast(isAr ? 'حدث خطأ أثناء قراءة الصورة' : 'Image error');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const toggleSize = (s) => {
@@ -191,24 +172,11 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     };
 
     const isEdit = Boolean(form.id);
-    const url = isEdit ? `/api/admin/products/${encodeURIComponent(form.id)}` : '/api/admin/products';
-    const method = isEdit ? 'PUT' : 'POST';
-
-    const res = await fetch(url, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
-      setForm(EMPTY_FORM);
-      await fetchOverview(token);
-      onProductsChanged();
-      showToast(isEdit ? (isAr ? 'تم تحديث المنتج' : 'Product updated') : isAr ? 'تم إضافة المنتج' : 'Product added');
-    }
+    await saveProduct({ ...payload, id: form.id }, isEdit);
+    setForm(EMPTY_FORM);
+    await fetchOverview(token);
+    onProductsChanged();
+    showToast(isEdit ? (isAr ? 'تم تحديث المنتج' : 'Product updated') : isAr ? 'تم إضافة المنتج' : 'Product added');
   };
 
   const handleEditProduct = (prod) => {
@@ -228,47 +196,24 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
   };
 
   const handleDeleteProduct = async (id) => {
-    const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
-      await fetchOverview(token);
-      onProductsChanged();
-      showToast(isAr ? 'تم حذف المنتج' : 'Product deleted');
-    }
+    await deleteProduct(id);
+    await fetchOverview(token);
+    onProductsChanged();
+    showToast(isAr ? 'تم حذف المنتج' : 'Product deleted');
   };
 
   const handleOrderStatus = async (orderId, nextStatus) => {
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
-      showToast(isAr ? 'تم تحديث حالة الأوردر' : 'Order status updated');
-    }
+    await updateOrderStatus(orderId, nextStatus);
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
+    showToast(isAr ? 'تم تحديث حالة الأوردر' : 'Order status updated');
   };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/admin/settings', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(settings),
-    });
-    if (res.ok) {
-      setSettings((prev) => ({ ...prev, newPassword: '' }));
-      onProductsChanged();
-      showToast(isAr ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved');
-    }
+    await saveAdminSettings(settings);
+    setSettings((prev) => ({ ...prev, newPassword: '' }));
+    onProductsChanged();
+    showToast(isAr ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved');
   };
 
   const copyAppsScript = () => {
