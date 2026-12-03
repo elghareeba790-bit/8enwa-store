@@ -215,17 +215,22 @@ export default function App() {
                           onClick={() => setSelectedProduct(product)}
                           style={{ cursor: 'pointer' }}
                         />
+                        {product.soldOut && (
+                          <span className="product-badge sold-out">{t.catalog.soldOut}</span>
+                        )}
                         <div className="product-quick-actions">
-                          <button
-                            type="button"
-                            className="quick-btn"
-                            onClick={() => {
-                              handleAddToCart(product, product.sizes?.[1] || product.sizes?.[0]);
-                              setIsCartOpen(true);
-                            }}
-                          >
-                            {t.catalog.quickAdd}
-                          </button>
+                          {!product.soldOut && (
+                            <button
+                              type="button"
+                              className="quick-btn"
+                              onClick={() => {
+                                handleAddToCart(product, product.sizes?.[1] || product.sizes?.[0]);
+                                setIsCartOpen(true);
+                              }}
+                            >
+                              {t.catalog.quickAdd}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="quick-btn"
