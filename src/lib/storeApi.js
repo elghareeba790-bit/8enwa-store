@@ -9,13 +9,15 @@ const sbHeaders = (extra = {}) => ({
 });
 
 function mapProductFromDb(row) {
+  const sizes = Array.isArray(row.sizes) ? row.sizes : ['S', 'M', 'L', 'XL'];
   return {
     id: row.id,
     titleAr: row.title_ar,
     titleEn: row.title_en || row.title_ar,
     price: Number(row.price) || 0,
     image: row.image || '/images/hoodie-charcoal.jpg',
-    sizes: Array.isArray(row.sizes) ? row.sizes : ['S', 'M', 'L', 'XL'],
+    sizes,
+    soldOut: sizes.length === 0,
     gsm: row.gsm || '480 GSM Heavyweight Egyptian Cotton',
     gsmAr: row.gsm_ar || 'قطن مصري ثقيل 480 جرام',
     descAr: row.desc_ar || '',
@@ -203,6 +205,15 @@ export async function updateOrderStatus(orderId, status) {
     body: JSON.stringify({ status }),
   });
   if (!res.ok) throw new Error('Order update failed');
+  return true;
+}
+
+export async function deleteOrder(orderId) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
+    headers: sbHeaders(),
+  });
+  if (!res.ok) throw new Error('Order delete failed');
   return true;
 }
 
