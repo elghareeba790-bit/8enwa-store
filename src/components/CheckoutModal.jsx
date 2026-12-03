@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { CheckCircle2, MessageCircle, X } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Upload, X } from 'lucide-react';
 import { GOVERNORATES } from '../data/products';
-import { createOrder } from '../lib/storeApi';
+import { compressImageToDataUrl, createOrder } from '../lib/storeApi';
 
 export default function CheckoutModal({
   isOpen,
@@ -21,6 +21,8 @@ export default function CheckoutModal({
     address: '',
     payment: 'cod',
   });
+  const [paymentProof, setPaymentProof] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
@@ -31,8 +33,7 @@ export default function CheckoutModal({
   const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
   const afterDiscount = subtotal - discount;
   const selectedGov = GOVERNORATES.find((g) => g.id === form.governorate) || GOVERNORATES[0];
-  const freeShipping = afterDiscount >= 2000 && (form.governorate === 'cairo' || form.governorate === 'giza');
-  const shippingFee = freeShipping ? 0 : selectedGov.fee;
+  const shippingFee = Number(publicSettings?.shippingFee ?? 65);
   const total = afterDiscount + shippingFee;
 
   const buildWhatsappUrl = (order) => {
@@ -41,7 +42,7 @@ export default function CheckoutModal({
       .map((i) => `- ${i.titleAr || i.titleEn} (${i.size}) × ${i.qty}`)
       .join('\n');
     const paymentLabel =
-      order.customer.payment === 'vodafoneCash' ? 'فودافون كاش' : 'الدفع عند الاستلام';
+      order.customer.payment === 'vodafoneCash' ? 'فودافون كاش (تم إرفاق صورة التحويل)' : 'الدفع عند الاستلام';
     const text = [
       `طلب جديد من متجر 8enwa (غنوة)`,
       `رقم الطلب: ${order.orderRef}`,
@@ -61,8 +62,32 @@ export default function CheckoutModal({
     return `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
   };
 
+  const handleProofUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    setErrorMsg('');
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setPaymentProof(dataUrl);
+    } catch {
+      setErrorMsg(lang === 'ar' ? 'تعذر قراءة صورة التحويل.' : 'Could not read transfer image.');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (form.payment === 'vodafoneCash' && !paymentProof) {
+      setErrorMsg(
+        lang === 'ar'
+          ? 'من فضلك أرفق صورة التحويل أولاً لتنفيذ الطلب.'
+          : 'Please attach the Vodafone Cash transfer screenshot first.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg('');
 
@@ -71,6 +96,7 @@ export default function CheckoutModal({
         customer: {
           ...form,
           governorateName: lang === 'ar' ? selectedGov.nameAr : selectedGov.nameEn,
+          ...(form.payment === 'vodafoneCash' ? { paymentProof } : {}),
         },
         items,
         promoApplied,
@@ -81,6 +107,8 @@ export default function CheckoutModal({
       });
       setConfirmedOrder(order);
       onOrderComplete();
+      const waUrl = buildWhatsappUrl(order);
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch {
       setErrorMsg(lang === 'ar' ? 'تعذر إرسال الطلب، حاول مرة أخرى.' : 'Could not place order. Please try again.');
     } finally {
@@ -90,6 +118,7 @@ export default function CheckoutModal({
 
   const handleClose = () => {
     setConfirmedOrder(null);
+    setPaymentProof('');
     setErrorMsg('');
     onClose();
   };
@@ -137,7 +166,7 @@ export default function CheckoutModal({
                   style={{ width: '100%' }}
                 >
                   <MessageCircle size={17} />
-                  <span>{lang === 'ar' ? 'إرسال وتأكيد الأوردر على واتساب' : 'Send Order via WhatsApp'}</span>
+                  <span>{lang === 'ar' ? 'فتح شات الواتساب لإرسال الأوردر' : 'Open WhatsApp Chat'}</span>
                 </a>
                 <button type="button" className="btn-outline" onClick={handleClose}>
                   {t.checkout.done}
@@ -191,24 +220,58 @@ export default function CheckoutModal({
               </div>
               <div className="form-field">
                 <label>{t.checkout.payment}</label>
-                <select value={form.payment} onChange={(e) => setForm({ ...form, payment: e.target.value })}>
+                <select
+                  value={form.payment}
+                  onChange={(e) => {
+                    setForm({ ...form, payment: e.target.value });
+                    setErrorMsg('');
+                  }}
+                >
                   <option value="cod">{t.checkout.cod}</option>
                   <option value="vodafoneCash">{t.checkout.vodafoneCash}</option>
                 </select>
               </div>
 
-              {form.payment === 'vodafoneCash' && publicSettings?.vodafoneCashNumber && (
+              {form.payment === 'vodafoneCash' && (
                 <div
                   style={{
                     backgroundColor: 'var(--bg-soft)',
                     border: '1px solid var(--border)',
-                    padding: '10px 14px',
+                    padding: '12px 14px',
                     fontSize: 13,
                     marginBottom: 14,
                   }}
                 >
-                  {lang === 'ar' ? 'رقم فودافون كاش للتحويل:' : 'Vodafone Cash Number:'}{' '}
-                  <strong dir="ltr">{publicSettings.vodafoneCashNumber}</strong>
+                  {publicSettings?.vodafoneCashNumber && (
+                    <p style={{ marginBottom: 10 }}>
+                      {lang === 'ar' ? 'حول المبلغ على فودافون كاش:' : 'Transfer to Vodafone Cash:'}{' '}
+                      <strong dir="ltr">{publicSettings.vodafoneCashNumber}</strong>
+                    </p>
+                  )}
+                  <label className="btn-outline" style={{ padding: '8px 14px', cursor: 'pointer', width: '100%' }}>
+                    <Upload size={14} />
+                    <span>
+                      {uploadingProof
+                        ? lang === 'ar'
+                          ? 'جاري تجهيز الصورة...'
+                          : 'Uploading...'
+                        : paymentProof
+                          ? lang === 'ar'
+                            ? 'تم إرفاق صورة التحويل (تغيير)'
+                            : 'Screenshot attached (Change)'
+                          : lang === 'ar'
+                            ? 'إرفاق صورة التحويل (إجباري)'
+                            : 'Attach Transfer Screenshot (Required)'}
+                    </span>
+                    <input type="file" accept="image/*" hidden onChange={handleProofUpload} />
+                  </label>
+                  {paymentProof && (
+                    <img
+                      src={paymentProof}
+                      alt="Transfer proof"
+                      style={{ marginTop: 10, maxHeight: 120, border: '1px solid var(--border)' }}
+                    />
+                  )}
                 </div>
               )}
 

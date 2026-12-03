@@ -79,8 +79,8 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
   const [settings, setSettings] = useState({
     whatsappNumber: '',
     vodafoneCashNumber: '',
+    shippingFee: '65',
     googleSheetWebhook: '',
-    brandEmail: '',
     newPassword: '',
   });
 
@@ -612,6 +612,19 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                         {order.customer?.address} • {formatPaymentLabel(order.customer?.payment)}
                       </p>
 
+                      {order.customer?.paymentProof && (
+                        <div style={{ marginBottom: 10 }}>
+                          <a
+                            href={order.customer.paymentProof}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ fontSize: 12.5, textDecoration: 'underline', fontWeight: 600 }}
+                          >
+                            {isAr ? 'عرض صورة التحويل المرفقة' : 'View Transfer Screenshot'}
+                          </a>
+                        </div>
+                      )}
+
                       <div style={{ backgroundColor: 'var(--bg-soft)', padding: '10px 14px', fontSize: 13 }}>
                         {(order.items || []).map((item, idx) => (
                           <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
@@ -655,6 +668,17 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                   value={settings.vodafoneCashNumber}
                   onChange={(e) => setSettings({ ...settings, vodafoneCashNumber: e.target.value })}
                   placeholder="01012345678"
+                />
+              </div>
+
+              <div className="form-field">
+                <label>{isAr ? 'سعر التوصيل (ج.م) — اكتب 0 للشحن المجاني' : 'Shipping Fee (EGP)'}</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={settings.shippingFee}
+                  onChange={(e) => setSettings({ ...settings, shippingFee: e.target.value })}
+                  placeholder="65"
                 />
               </div>
 
