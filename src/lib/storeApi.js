@@ -54,13 +54,14 @@ export async function fetchPublicSettings() {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1&select=whatsapp_number,vodafone_cash_number,brand_email`, {
     headers: sbHeaders(),
   });
-  if (!res.ok) return { whatsappNumber: '201000000000', vodafoneCashNumber: '01000000000', brandEmail: 'hello@8enwa.eg', siteConfig: {} };
+  if (!res.ok) return { whatsappNumber: '201000000000', vodafoneCashNumber: '01000000000', shippingFee: 65, siteConfig: {} };
   const rows = await res.json();
   const row = rows[0] || {};
+  const parsedShipping = Number(row.brand_email);
   return {
     whatsappNumber: row.whatsapp_number || '201000000000',
     vodafoneCashNumber: row.vodafone_cash_number || '01000000000',
-    brandEmail: row.brand_email || 'hello@8enwa.eg',
+    shippingFee: Number.isFinite(parsedShipping) && row.brand_email !== '' ? parsedShipping : 65,
     siteConfig: {},
   };
 }
@@ -144,6 +145,7 @@ export async function fetchAdminOverview() {
   const setRows = setRes.ok ? await setRes.json() : [];
   const s = setRows[0] || {};
 
+  const parsedShipping = Number(s.brand_email);
   return {
     products: prodRows.map(mapProductFromDb),
     orders: ordRows.map(mapOrderFromDb),
@@ -151,7 +153,7 @@ export async function fetchAdminOverview() {
       whatsappNumber: s.whatsapp_number || '201000000000',
       vodafoneCashNumber: s.vodafone_cash_number || '01000000000',
       googleSheetWebhook: s.google_sheet_webhook || '',
-      brandEmail: s.brand_email || 'hello@8enwa.eg',
+      shippingFee: Number.isFinite(parsedShipping) && s.brand_email !== '' ? String(parsedShipping) : '65',
     },
   };
 }
@@ -222,7 +224,7 @@ export async function saveAdminSettings(settings) {
     whatsapp_number: String(settings.whatsappNumber || '').replace(/[^\d]/g, ''),
     vodafone_cash_number: String(settings.vodafoneCashNumber || '').trim(),
     google_sheet_webhook: String(settings.googleSheetWebhook || '').trim(),
-    brand_email: String(settings.brandEmail || '').trim(),
+    brand_email: String(settings.shippingFee ?? '65').trim(),
   };
   if (settings.newPassword && String(settings.newPassword).trim().length >= 4) {
     body.admin_password = String(settings.newPassword).trim();
