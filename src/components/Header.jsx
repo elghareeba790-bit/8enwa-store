@@ -54,11 +54,6 @@ export default function Header({ lang, setLang, t, siteConfig = {}, cartCount, o
                   </button>
                 </li>
               )}
-              <li>
-                <button type="button" className="nav-link" onClick={() => onOpenPolicy('contact')}>
-                  {navContact}
-                </button>
-              </li>
             </ul>
           </nav>
 
@@ -107,13 +102,6 @@ export default function Header({ lang, setLang, t, siteConfig = {}, cartCount, o
                 { label: navHome, action: () => scrollToSection('hero') },
                 ...(siteConfig.showCatalog !== false ? [{ label: navShop, action: () => scrollToSection('catalog') }] : []),
                 ...(siteConfig.showStory !== false ? [{ label: navStory, action: () => scrollToSection('mission') }] : []),
-                {
-                  label: navContact,
-                  action: () => {
-                    setMobileOpen(false);
-                    onOpenPolicy('contact');
-                  },
-                },
               ].map((item) => (
                 <button
                   key={item.label}

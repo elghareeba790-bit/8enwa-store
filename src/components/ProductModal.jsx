@@ -14,9 +14,11 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
 
   if (!product) return null;
 
-  const sizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['S', 'M', 'L', 'XL'];
+  const isSoldOut = Boolean(product.soldOut) || (Array.isArray(product.sizes) && product.sizes.length === 0);
+  const sizes = isSoldOut ? [] : product.sizes || ['S', 'M', 'L', 'XL'];
 
   const handleAdd = () => {
+    if (isSoldOut) return;
     onAddToCart(product, size);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
@@ -89,8 +91,16 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
               </div>
             </div>
 
-            <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={handleAdd}>
-              {added ? (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={isSoldOut}
+              style={{ width: '100%', opacity: isSoldOut ? 0.55 : 1 }}
+              onClick={handleAdd}
+            >
+              {isSoldOut ? (
+                t.catalog.soldOut
+              ) : added ? (
                 <>
                   <Check size={16} />
                   <span>{t.spotlight.added}</span>

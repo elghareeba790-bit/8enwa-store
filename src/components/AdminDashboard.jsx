@@ -19,6 +19,7 @@ import {
 import {
   adminLogin,
   compressImageToDataUrl,
+  deleteOrder,
   deleteProduct,
   fetchAdminOverview,
   saveAdminSettings,
@@ -38,6 +39,7 @@ const EMPTY_FORM = {
   descAr: '',
   descEn: '',
   sizes: ['S', 'M', 'L', 'XL'],
+  soldOut: false,
   image: '/images/hoodie-charcoal.jpg',
 };
 
@@ -168,7 +170,7 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       descAr: form.descAr.trim(),
       descEn: form.descEn.trim() || form.descAr.trim(),
       image: form.image.trim() || '/images/hoodie-charcoal.jpg',
-      sizes: form.sizes,
+      sizes: form.soldOut ? [] : form.sizes,
     };
 
     const isEdit = Boolean(form.id);
@@ -189,7 +191,8 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       gsm: prod.gsm || '',
       descAr: prod.descAr || '',
       descEn: prod.descEn || '',
-      sizes: prod.sizes || ['S', 'M', 'L', 'XL'],
+      sizes: prod.sizes && prod.sizes.length > 0 ? prod.sizes : ['S', 'M', 'L', 'XL'],
+      soldOut: Boolean(prod.soldOut) || (Array.isArray(prod.sizes) && prod.sizes.length === 0),
       image: prod.image || '/images/hoodie-charcoal.jpg',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -206,6 +209,12 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     await updateOrderStatus(orderId, nextStatus);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
     showToast(isAr ? 'تم تحديث حالة الأوردر' : 'Order status updated');
+  };
+
+  const handleDeleteOrder = async (orderId) => {
+    await deleteOrder(orderId);
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    showToast(isAr ? 'تم مسح الأوردر نهائياً' : 'Order deleted permanently');
   };
 
   const handleSaveSettings = async (e) => {
@@ -415,6 +424,17 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                 </div>
 
                 <div className="form-field">
+                  <label className="admin-check" style={{ marginTop: 4 }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.soldOut)}
+                      onChange={(e) => setForm({ ...form, soldOut: e.target.checked })}
+                    />
+                    <span>{isAr ? 'نفذت الكمية (Sold Out)' : 'Mark as Sold Out'}</span>
+                  </label>
+                </div>
+
+                <div className="form-field">
                   <label>{isAr ? 'الخامة' : 'Fabric / GSM'}</label>
                   <input value={form.gsmAr} onChange={(e) => setForm({ ...form, gsmAr: e.target.value })} />
                 </div>
@@ -486,7 +506,8 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ fontWeight: 700, fontSize: 14.5 }}>{isAr ? p.titleAr : p.titleEn}</p>
                         <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-                          {p.price} {isAr ? 'ج.م' : 'EGP'} • {(p.sizes || []).join(', ')}
+                          {p.price} {isAr ? 'ج.م' : 'EGP'} •{' '}
+                          {p.soldOut ? (isAr ? 'نفذت الكمية (Sold Out)' : 'Sold Out') : (p.sizes || []).join(', ')}
                         </p>
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -571,6 +592,16 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                             <option value="delivered">{isAr ? 'تم التسليم' : 'Delivered'}</option>
                             <option value="cancelled">{isAr ? 'ملغي' : 'Cancelled'}</option>
                           </select>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: 'var(--accent)' }}
+                            onClick={() => handleDeleteOrder(order.id)}
+                            title={isAr ? 'مسح الأوردر نهائياً' : 'Delete order permanently'}
+                            aria-label={isAr ? 'مسح الأوردر نهائياً' : 'Delete order'}
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
                       </div>
 
