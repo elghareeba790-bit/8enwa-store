@@ -101,9 +101,11 @@ export default function App() {
     return `${t.catalog.currencyPrefix}${formatted}${t.catalog.currencySuffix}`;
   };
 
-  const handleAddToCart = (product, size) => {
+  const handleAddToCart = (product, size, color) => {
     const chosenSize = size || product.sizes?.[1] || product.sizes?.[0] || 'M';
-    const key = `${product.id}__${chosenSize}`;
+    const chosenColor = color || (Array.isArray(product.colors) && product.colors.length > 0 ? product.colors[0] : null);
+    const colorPart = chosenColor ? `__${chosenColor.hex || chosenColor.nameEn || chosenColor.nameAr}` : '';
+    const key = `${product.id}__${chosenSize}${colorPart}`;
 
     setCart((prev) => {
       const existing = prev.find((item) => item.key === key);
@@ -120,6 +122,9 @@ export default function App() {
           price: product.price,
           image: product.image,
           size: chosenSize,
+          colorAr: chosenColor?.nameAr || '',
+          colorEn: chosenColor?.nameEn || '',
+          colorHex: chosenColor?.hex || '',
           qty: 1,
         },
       ];
@@ -267,6 +272,18 @@ export default function App() {
                       <div className="product-price-row">
                         <span className="product-price-now">{formatPrice(product.price)}</span>
                       </div>
+                      {product.colors && product.colors.length > 0 && (
+                        <div className="product-color-dots" style={{ marginTop: 6 }}>
+                          {product.colors.map((c, idx) => (
+                            <span
+                              key={`${c.hex}-${idx}`}
+                              className="product-color-dot"
+                              style={{ backgroundColor: c.hex }}
+                              title={isAr ? c.nameAr : c.nameEn}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -366,8 +383,8 @@ export default function App() {
         lang={lang}
         t={t}
         formatPrice={formatPrice}
-        onAddToCart={(prod, size) => {
-          handleAddToCart(prod, size);
+        onAddToCart={(prod, size, color) => {
+          handleAddToCart(prod, size, color);
         }}
         onOpenSizeChart={() => setIsSizeChartOpen(true)}
       />

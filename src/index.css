@@ -1514,6 +1514,103 @@ body,
   color: var(--accent);
 }
 
+/* Product & Admin Colors Picker */
+.swatch-chip.active .swatch-dot {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.product-color-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.product-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.24);
+  display: inline-block;
+}
+
+.admin-color-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.admin-color-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  background-color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all var(--transition);
+}
+
+.admin-color-preset-btn:hover {
+  border-color: var(--ink-strong);
+}
+
+.admin-color-preset-btn.active {
+  background-color: var(--ink-strong);
+  border-color: var(--ink-strong);
+  color: #ffffff;
+}
+
+.admin-color-preset-btn.active .swatch-dot {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.admin-custom-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-custom-color-row input[type='color'] {
+  width: 42px;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  background-color: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.admin-selected-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.admin-selected-color-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background-color: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-selected-color-chip button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+}
+
+.admin-selected-color-chip button:hover {
+  color: var(--accent);
+}
+
 @media (max-width: 768px) {
   .container {
     padding: 0 14px;
