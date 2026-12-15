@@ -1,6 +1,17 @@
 const SUPABASE_URL = 'https://ifzuazeemvxhrfjsdzdt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_pYM9YrFi2t1975q7O0lAjA_qp6jzthz';
 
+export const MAX_PRODUCT_IMAGES = 10;
+
+const DEFAULT_PROMO_CODES = [
+  {
+    id: 'default-8enwa10',
+    code: '8ENWA10',
+    discountPercent: 10,
+    active: true,
+  },
+];
+
 const sbHeaders = (extra = {}) => ({
   apikey: SUPABASE_KEY,
   Authorization: `Bearer ${SUPABASE_KEY}`,
@@ -8,14 +19,93 @@ const sbHeaders = (extra = {}) => ({
   ...extra,
 });
 
+export function parseProductImages(rawImage) {
+  if (Array.isArray(rawImage)) {
+    const cleaned = rawImage.map((x) => String(x || '').trim()).filter(Boolean).slice(0, MAX_PRODUCT_IMAGES);
+    return cleaned.length > 0 ? cleaned : ['/images/hoodie-charcoal.jpg'];
+  }
+  if (typeof rawImage === 'string') {
+    const trimmed = rawImage.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.map((x) => String(x || '').trim()).filter(Boolean).slice(0, MAX_PRODUCT_IMAGES);
+          if (cleaned.length > 0) return cleaned;
+        }
+      } catch {
+        // Fallback to single image string below
+      }
+    }
+    if (trimmed) return [trimmed];
+  }
+  return ['/images/hoodie-charcoal.jpg'];
+}
+
+export function serializeProductImages(images, fallbackImage) {
+  const list = Array.isArray(images) ? images : fallbackImage ? [fallbackImage] : [];
+  const cleaned = list.map((x) => String(x || '').trim()).filter(Boolean).slice(0, MAX_PRODUCT_IMAGES);
+  if (cleaned.length === 0) return '/images/hoodie-charcoal.jpg';
+  if (cleaned.length === 1) return cleaned[0];
+  return JSON.stringify(cleaned);
+}
+
+function normalizePromoCodes(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item, idx) => {
+      const code = String(item?.code || '').trim().toUpperCase();
+      const discountPercent = Math.min(100, Math.max(0, Number(item?.discountPercent) || 0));
+      if (!code || discountPercent <= 0) return null;
+      return {
+        id: item?.id || `promo-${idx}-${code}`,
+        code,
+        discountPercent,
+        active: item?.active !== false,
+      };
+    })
+    .filter(Boolean);
+}
+
+function parseBrandSettings(rawBrandEmail) {
+  if (typeof rawBrandEmail === 'string' && rawBrandEmail.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawBrandEmail);
+      const parsedShipping = Number(parsed?.shippingFee);
+      const shippingFee =
+        Number.isFinite(parsedShipping) && parsed?.shippingFee !== '' && parsed?.shippingFee !== null
+          ? parsedShipping
+          : 65;
+      const promoCodes = Array.isArray(parsed?.promoCodes)
+        ? normalizePromoCodes(parsed.promoCodes)
+        : DEFAULT_PROMO_CODES;
+      return { shippingFee, promoCodes };
+    } catch {
+      // Fallback to legacy numeric value
+    }
+  }
+  const parsedShipping = Number(rawBrandEmail);
+  const shippingFee = Number.isFinite(parsedShipping) && rawBrandEmail !== '' ? parsedShipping : 65;
+  return { shippingFee, promoCodes: DEFAULT_PROMO_CODES };
+}
+
+function serializeBrandSettings(shippingFee, promoCodes) {
+  return JSON.stringify({
+    shippingFee: String(shippingFee ?? '65').trim(),
+    promoCodes: normalizePromoCodes(promoCodes),
+  });
+}
+
 function mapProductFromDb(row) {
   const sizes = Array.isArray(row.sizes) ? row.sizes : ['S', 'M', 'L', 'XL'];
+  const images = parseProductImages(row.image);
   return {
     id: row.id,
     titleAr: row.title_ar,
     titleEn: row.title_en || row.title_ar,
     price: Number(row.price) || 0,
-    image: row.image || '/images/hoodie-charcoal.jpg',
+    image: images[0],
+    images,
     sizes,
     soldOut: sizes.length === 0,
     gsm: row.gsm || '480 GSM Heavyweight Egyptian Cotton',
@@ -54,14 +144,23 @@ export async function fetchPublicSettings() {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1&select=whatsapp_number,vodafone_cash_number,brand_email`, {
     headers: sbHeaders(),
   });
-  if (!res.ok) return { whatsappNumber: '201000000000', vodafoneCashNumber: '01000000000', shippingFee: 65, siteConfig: {} };
+  if (!res.ok) {
+    return {
+      whatsappNumber: '201000000000',
+      vodafoneCashNumber: '01000000000',
+      shippingFee: 65,
+      promoCodes: DEFAULT_PROMO_CODES,
+      siteConfig: {},
+    };
+  }
   const rows = await res.json();
   const row = rows[0] || {};
-  const parsedShipping = Number(row.brand_email);
+  const { shippingFee, promoCodes } = parseBrandSettings(row.brand_email);
   return {
     whatsappNumber: row.whatsapp_number || '201000000000',
     vodafoneCashNumber: row.vodafone_cash_number || '01000000000',
-    shippingFee: Number.isFinite(parsedShipping) && row.brand_email !== '' ? parsedShipping : 65,
+    shippingFee,
+    promoCodes,
     siteConfig: {},
   };
 }
@@ -145,7 +244,7 @@ export async function fetchAdminOverview() {
   const setRows = setRes.ok ? await setRes.json() : [];
   const s = setRows[0] || {};
 
-  const parsedShipping = Number(s.brand_email);
+  const { shippingFee, promoCodes } = parseBrandSettings(s.brand_email);
   return {
     products: prodRows.map(mapProductFromDb),
     orders: ordRows.map(mapOrderFromDb),
@@ -153,7 +252,8 @@ export async function fetchAdminOverview() {
       whatsappNumber: s.whatsapp_number || '201000000000',
       vodafoneCashNumber: s.vodafone_cash_number || '01000000000',
       googleSheetWebhook: s.google_sheet_webhook || '',
-      shippingFee: Number.isFinite(parsedShipping) && s.brand_email !== '' ? String(parsedShipping) : '65',
+      shippingFee: String(shippingFee),
+      promoCodes,
     },
   };
 }
@@ -164,7 +264,7 @@ export async function saveProduct(product, isEdit) {
     title_ar: product.titleAr,
     title_en: product.titleEn || product.titleAr,
     price: Number(product.price) || 0,
-    image: product.image || '/images/hoodie-charcoal.jpg',
+    image: serializeProductImages(product.images, product.image),
     sizes: product.sizes || ['S', 'M', 'L', 'XL'],
     gsm: product.gsm || '480 GSM Heavyweight Egyptian Cotton',
     gsm_ar: product.gsmAr || 'قطن مصري ثقيل 480 جرام',
@@ -224,7 +324,7 @@ export async function saveAdminSettings(settings) {
     whatsapp_number: String(settings.whatsappNumber || '').replace(/[^\d]/g, ''),
     vodafone_cash_number: String(settings.vodafoneCashNumber || '').trim(),
     google_sheet_webhook: String(settings.googleSheetWebhook || '').trim(),
-    brand_email: String(settings.shippingFee ?? '65').trim(),
+    brand_email: serializeBrandSettings(settings.shippingFee, settings.promoCodes),
   };
   if (settings.newPassword && String(settings.newPassword).trim().length >= 4) {
     body.admin_password = String(settings.newPassword).trim();
@@ -238,20 +338,37 @@ export async function saveAdminSettings(settings) {
   return true;
 }
 
+export async function savePromoCodes(promoCodes, shippingFee) {
+  let effectiveShipping = shippingFee;
+  if (effectiveShipping === undefined || effectiveShipping === null || effectiveShipping === '') {
+    const current = await fetchPublicSettings();
+    effectiveShipping = current.shippingFee;
+  }
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1`, {
+    method: 'PATCH',
+    headers: sbHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify({
+      brand_email: serializeBrandSettings(effectiveShipping, promoCodes),
+    }),
+  });
+  if (!res.ok) throw new Error('Promo codes update failed');
+  return true;
+}
+
 export function compressImageToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 900;
+        const maxW = 800;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
       };
       img.onerror = reject;
       img.src = reader.result;
