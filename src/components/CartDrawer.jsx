@@ -10,7 +10,8 @@ export default function CartDrawer({
   lang,
   t,
   formatPrice,
-  promoApplied,
+  promoCodes = [],
+  appliedPromo,
   onApplyPromo,
   onProceedCheckout,
 }) {
@@ -20,13 +21,22 @@ export default function CartDrawer({
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
-  const total = subtotal - discount;
+  const discountPercent = appliedPromo ? Number(appliedPromo.discountPercent) || 0 : 0;
+  const discount = discountPercent > 0 ? Math.round((subtotal * discountPercent) / 100) : 0;
+  const total = Math.max(0, subtotal - discount);
 
   const handlePromoSubmit = (e) => {
     e.preventDefault();
-    if (promoInput.trim().toUpperCase() === '8ENWA10') {
-      onApplyPromo(true);
+    const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      setPromoError(true);
+      return;
+    }
+    const matched = promoCodes.find(
+      (p) => p.active !== false && String(p.code || '').trim().toUpperCase() === code && Number(p.discountPercent) > 0
+    );
+    if (matched) {
+      onApplyPromo({ code: matched.code, discountPercent: Number(matched.discountPercent) });
       setPromoError(false);
     } else {
       setPromoError(true);
@@ -96,11 +106,14 @@ export default function CartDrawer({
 
         {items.length > 0 && (
           <div className="drawer-footer">
-            <form onSubmit={handlePromoSubmit} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <form onSubmit={handlePromoSubmit} style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
               <input
                 type="text"
                 value={promoInput}
-                onChange={(e) => setPromoInput(e.target.value)}
+                onChange={(e) => {
+                  setPromoInput(e.target.value);
+                  if (promoError) setPromoError(false);
+                }}
                 placeholder={t.cart.promoPlaceholder}
                 style={{
                   flex: 1,
@@ -116,7 +129,26 @@ export default function CartDrawer({
               </button>
             </form>
             {promoError && <p style={{ color: 'var(--accent)', fontSize: 12, marginBottom: 10 }}>{t.cart.promoInvalid}</p>}
-            {promoApplied && <p style={{ color: '#2b6b3f', fontSize: 12, marginBottom: 10 }}>{t.cart.promoApplied}</p>}
+            {appliedPromo && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#2b6b3f', fontSize: 12, marginBottom: 10 }}>
+                <span>
+                  {lang === 'ar'
+                    ? `تم تطبيق خصم ${discountPercent}% (${appliedPromo.code})`
+                    : `${discountPercent}% off applied (${appliedPromo.code})!`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyPromo(null);
+                    setPromoInput('');
+                  }}
+                  aria-label="Remove promo"
+                  style={{ color: 'var(--ink-muted)', display: 'inline-flex', alignItems: 'center' }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6 }}>
               <span>{t.cart.subtotal}</span>
@@ -124,7 +156,9 @@ export default function CartDrawer({
             </div>
             {discount > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#2b6b3f', marginBottom: 6 }}>
-                <span>{t.cart.discount} (10%)</span>
+                <span>
+                  {t.cart.discount} ({discountPercent}%)
+                </span>
                 <span>-{formatPrice(discount)}</span>
               </div>
             )}

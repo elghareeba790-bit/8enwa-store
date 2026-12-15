@@ -76,7 +76,12 @@ export default function Header({ lang, setLang, t, siteConfig = {}, cartCount, o
             )}
 
             {siteConfig.showCart !== false && (
-              <button type="button" className="icon-btn" onClick={onOpenCart} aria-label={t.nav.cart}>
+              <button
+                type="button"
+                className="icon-btn cart-trigger-btn"
+                onClick={onOpenCart}
+                aria-label={t.nav.cart}
+              >
                 <ShoppingBag size={18} />
                 <span className="cart-badge">{cartCount}</span>
               </button>

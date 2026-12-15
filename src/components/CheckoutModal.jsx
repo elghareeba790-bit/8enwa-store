@@ -7,7 +7,7 @@ export default function CheckoutModal({
   isOpen,
   onClose,
   items,
-  promoApplied,
+  appliedPromo,
   publicSettings,
   lang,
   t,
@@ -30,8 +30,9 @@ export default function CheckoutModal({
   if (!isOpen) return null;
 
   const subtotal = items.reduce((s, item) => s + item.price * item.qty, 0);
-  const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
-  const afterDiscount = subtotal - discount;
+  const discountPercent = appliedPromo ? Number(appliedPromo.discountPercent) || 0 : 0;
+  const discount = discountPercent > 0 ? Math.round((subtotal * discountPercent) / 100) : 0;
+  const afterDiscount = Math.max(0, subtotal - discount);
   const selectedGov = GOVERNORATES.find((g) => g.id === form.governorate) || GOVERNORATES[0];
   const shippingFee = Number(publicSettings?.shippingFee ?? 65);
   const total = afterDiscount + shippingFee;
@@ -43,6 +44,10 @@ export default function CheckoutModal({
       .join('\n');
     const paymentLabel =
       order.customer.payment === 'vodafoneCash' ? 'فودافون كاش (تم إرفاق صورة التحويل)' : 'الدفع عند الاستلام';
+    const promoLine =
+      order.discount > 0
+        ? `الخصم (${order.customer?.promoCode || 'PROMO'} - ${order.customer?.promoPercent || discountPercent}%): -${order.discount} ج.م`
+        : null;
     const text = [
       `طلب جديد من متجر 8enwa (غنوة)`,
       `رقم الطلب: ${order.orderRef}`,
@@ -53,8 +58,11 @@ export default function CheckoutModal({
       `الدفع: ${paymentLabel}`,
       `القطع:`,
       itemLines,
+      promoLine,
       `الإجمالي شامل الشحن: ${order.total} ج.م`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     if (!waNumber) {
       return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -96,10 +104,11 @@ export default function CheckoutModal({
         customer: {
           ...form,
           governorateName: lang === 'ar' ? selectedGov.nameAr : selectedGov.nameEn,
+          ...(appliedPromo ? { promoCode: appliedPromo.code, promoPercent: discountPercent } : {}),
           ...(form.payment === 'vodafoneCash' ? { paymentProof } : {}),
         },
         items,
-        promoApplied,
+        promoApplied: Boolean(appliedPromo),
         subtotal,
         discount,
         shippingFee,
@@ -286,8 +295,16 @@ export default function CheckoutModal({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                   <span>{t.cart.subtotal}</span>
-                  <span>{formatPrice(afterDiscount)}</span>
+                  <span>{formatPrice(subtotal)}</span>
                 </div>
+                {discount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: '#2b6b3f' }}>
+                    <span>
+                      {t.cart.discount} ({appliedPromo?.code} - {discountPercent}%)
+                    </span>
+                    <span>-{formatPrice(discount)}</span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span>{t.checkout.shipping}</span>
                   <span>{shippingFee === 0 ? t.checkout.free : formatPrice(shippingFee)}</span>

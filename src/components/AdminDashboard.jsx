@@ -10,13 +10,18 @@ import {
   MessageCircle,
   Package,
   Plus,
+  Power,
   Settings,
   ShoppingBag,
+  Star,
+  Tag,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 
 import {
+  MAX_PRODUCT_IMAGES,
   adminLogin,
   compressImageToDataUrl,
   deleteOrder,
@@ -24,6 +29,7 @@ import {
   fetchAdminOverview,
   saveAdminSettings,
   saveProduct,
+  savePromoCodes,
   updateOrderStatus,
 } from '../lib/storeApi';
 
@@ -40,7 +46,15 @@ const EMPTY_FORM = {
   descEn: '',
   sizes: ['S', 'M', 'L', 'XL'],
   soldOut: false,
-  image: '/images/hoodie-charcoal.jpg',
+  images: [],
+  imageUrlInput: '',
+};
+
+const EMPTY_PROMO_FORM = {
+  id: null,
+  code: '',
+  discountPercent: '10',
+  active: true,
 };
 
 const APPS_SCRIPT_SNIPPET = `function doPost(e) {
@@ -81,10 +95,13 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     vodafoneCashNumber: '',
     shippingFee: '65',
     googleSheetWebhook: '',
+    promoCodes: [],
     newPassword: '',
   });
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [promoForm, setPromoForm] = useState(EMPTY_PROMO_FORM);
+  const [savingPromo, setSavingPromo] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [showScriptHelp, setShowScriptHelp] = useState(false);
@@ -92,7 +109,7 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
 
   const showToast = (msg) => {
     setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(''), 2800);
+    setTimeout(() => setStatusMessage(''), 3000);
   };
 
   const fetchOverview = async (activeToken = token) => {
@@ -137,18 +154,79 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
   };
 
   const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_PRODUCT_IMAGES - form.images.length;
+    if (remainingSlots <= 0) {
+      showToast(isAr ? `الحد الأقصى ${MAX_PRODUCT_IMAGES} صور للمنتج الواحد` : `Maximum ${MAX_PRODUCT_IMAGES} images per product`);
+      return;
+    }
+
+    const selectedFiles = files.slice(0, remainingSlots);
+    const truncated = files.length > remainingSlots;
+
     setUploading(true);
     try {
-      const dataUrl = await compressImageToDataUrl(file);
-      setForm((prev) => ({ ...prev, image: dataUrl }));
-      showToast(isAr ? 'تم تجهيز الصورة بنجاح' : 'Image ready');
+      const compressedList = [];
+      for (const file of selectedFiles) {
+        const dataUrl = await compressImageToDataUrl(file);
+        compressedList.push(dataUrl);
+      }
+      setForm((prev) => ({
+        ...prev,
+        images: [...prev.images, ...compressedList].slice(0, MAX_PRODUCT_IMAGES),
+      }));
+      if (truncated) {
+        showToast(
+          isAr
+            ? `تم رفع ${compressedList.length} صور (الحد الأقصى ${MAX_PRODUCT_IMAGES} صور)`
+            : `Uploaded ${compressedList.length} images (max ${MAX_PRODUCT_IMAGES})`
+        );
+      } else {
+        showToast(
+          isAr
+            ? `تم تجهيز ${compressedList.length} ${compressedList.length === 1 ? 'صورة' : 'صور'} بنجاح`
+            : `${compressedList.length} image(s) ready`
+        );
+      }
     } catch {
       showToast(isAr ? 'حدث خطأ أثناء قراءة الصورة' : 'Image error');
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const url = form.imageUrlInput.trim();
+    if (!url) return;
+    if (form.images.length >= MAX_PRODUCT_IMAGES) {
+      showToast(isAr ? `الحد الأقصى ${MAX_PRODUCT_IMAGES} صور للمنتج الواحد` : `Maximum ${MAX_PRODUCT_IMAGES} images per product`);
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      images: [...prev.images, url].slice(0, MAX_PRODUCT_IMAGES),
+      imageUrlInput: '',
+    }));
+  };
+
+  const handleRemoveImage = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleSetMainImage = (index) => {
+    if (index === 0) return;
+    setForm((prev) => {
+      const next = [...prev.images];
+      const [chosen] = next.splice(index, 1);
+      next.unshift(chosen);
+      return { ...prev, images: next };
+    });
   };
 
   const toggleSize = (s) => {
@@ -161,6 +239,14 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
 
   const handleSaveProduct = async (e) => {
     e.preventDefault();
+    const extraUrl = form.imageUrlInput.trim();
+    const collectedImages =
+      extraUrl && form.images.length < MAX_PRODUCT_IMAGES
+        ? [...form.images, extraUrl]
+        : form.images;
+    const finalImages =
+      collectedImages.length > 0 ? collectedImages.slice(0, MAX_PRODUCT_IMAGES) : ['/images/hoodie-charcoal.jpg'];
+
     const payload = {
       titleAr: form.titleAr.trim(),
       titleEn: form.titleEn.trim() || form.titleAr.trim(),
@@ -169,19 +255,30 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       gsm: form.gsm.trim(),
       descAr: form.descAr.trim(),
       descEn: form.descEn.trim() || form.descAr.trim(),
-      image: form.image.trim() || '/images/hoodie-charcoal.jpg',
+      image: finalImages[0],
+      images: finalImages,
       sizes: form.soldOut ? [] : form.sizes,
     };
 
     const isEdit = Boolean(form.id);
-    await saveProduct({ ...payload, id: form.id }, isEdit);
-    setForm(EMPTY_FORM);
-    await fetchOverview(token);
-    onProductsChanged();
-    showToast(isEdit ? (isAr ? 'تم تحديث المنتج' : 'Product updated') : isAr ? 'تم إضافة المنتج' : 'Product added');
+    try {
+      await saveProduct({ ...payload, id: form.id }, isEdit);
+      setForm(EMPTY_FORM);
+      await fetchOverview(token);
+      onProductsChanged();
+      showToast(isEdit ? (isAr ? 'تم تحديث المنتج' : 'Product updated') : isAr ? 'تم إضافة المنتج' : 'Product added');
+    } catch {
+      showToast(isAr ? 'تعذر حفظ المنتج، حاول مرة أخرى.' : 'Could not save product.');
+    }
   };
 
   const handleEditProduct = (prod) => {
+    const existingImages =
+      Array.isArray(prod.images) && prod.images.length > 0
+        ? prod.images.slice(0, MAX_PRODUCT_IMAGES)
+        : prod.image
+          ? [prod.image]
+          : [];
     setForm({
       id: prod.id,
       titleAr: prod.titleAr || '',
@@ -193,36 +290,143 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       descEn: prod.descEn || '',
       sizes: prod.sizes && prod.sizes.length > 0 ? prod.sizes : ['S', 'M', 'L', 'XL'],
       soldOut: Boolean(prod.soldOut) || (Array.isArray(prod.sizes) && prod.sizes.length === 0),
-      image: prod.image || '/images/hoodie-charcoal.jpg',
+      images: existingImages,
+      imageUrlInput: '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDeleteProduct = async (id) => {
-    await deleteProduct(id);
-    await fetchOverview(token);
-    onProductsChanged();
-    showToast(isAr ? 'تم حذف المنتج' : 'Product deleted');
+    try {
+      await deleteProduct(id);
+      await fetchOverview(token);
+      onProductsChanged();
+      showToast(isAr ? 'تم حذف المنتج' : 'Product deleted');
+    } catch {
+      showToast(isAr ? 'تعذر حذف المنتج' : 'Could not delete product');
+    }
   };
 
   const handleOrderStatus = async (orderId, nextStatus) => {
-    await updateOrderStatus(orderId, nextStatus);
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
-    showToast(isAr ? 'تم تحديث حالة الأوردر' : 'Order status updated');
+    try {
+      await updateOrderStatus(orderId, nextStatus);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
+      showToast(isAr ? 'تم تحديث حالة الأوردر' : 'Order status updated');
+    } catch {
+      showToast(isAr ? 'تعذر تحديث حالة الأوردر' : 'Could not update order');
+    }
   };
 
   const handleDeleteOrder = async (orderId) => {
-    await deleteOrder(orderId);
-    setOrders((prev) => prev.filter((o) => o.id !== orderId));
-    showToast(isAr ? 'تم مسح الأوردر نهائياً' : 'Order deleted permanently');
+    try {
+      await deleteOrder(orderId);
+      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      showToast(isAr ? 'تم مسح الأوردر نهائياً' : 'Order deleted permanently');
+    } catch {
+      showToast(isAr ? 'تعذر مسح الأوردر' : 'Could not delete order');
+    }
+  };
+
+  const persistPromoList = async (nextList, toastMsg) => {
+    setSavingPromo(true);
+    try {
+      await savePromoCodes(nextList, settings.shippingFee);
+      setSettings((prev) => ({ ...prev, promoCodes: nextList }));
+      onProductsChanged();
+      showToast(toastMsg);
+    } catch {
+      showToast(isAr ? 'تعذر حفظ أكواد الخصم' : 'Could not save promo codes');
+    } finally {
+      setSavingPromo(false);
+    }
+  };
+
+  const handleSavePromo = async (e) => {
+    e.preventDefault();
+    const cleanCode = promoForm.code.trim().toUpperCase().replace(/\s+/g, '');
+    const pct = Number(promoForm.discountPercent);
+    if (!cleanCode) {
+      showToast(isAr ? 'اكتب كود الخصم أولاً' : 'Enter a promo code');
+      return;
+    }
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      showToast(isAr ? 'نسبة الخصم يجب أن تكون بين 1% و 100%' : 'Discount must be between 1% and 100%');
+      return;
+    }
+
+    const currentList = settings.promoCodes || [];
+    const duplicate = currentList.find(
+      (p) => p.code.toUpperCase() === cleanCode && p.id !== promoForm.id
+    );
+    if (duplicate) {
+      showToast(isAr ? 'هذا الكود موجود بالفعل' : 'This promo code already exists');
+      return;
+    }
+
+    const isEdit = Boolean(promoForm.id);
+    const nextList = isEdit
+      ? currentList.map((p) =>
+          p.id === promoForm.id
+            ? { ...p, code: cleanCode, discountPercent: pct, active: Boolean(promoForm.active) }
+            : p
+        )
+      : [
+          {
+            id: `promo-${Date.now()}`,
+            code: cleanCode,
+            discountPercent: pct,
+            active: Boolean(promoForm.active),
+          },
+          ...currentList,
+        ];
+
+    await persistPromoList(
+      nextList,
+      isEdit ? (isAr ? 'تم تحديث كود الخصم' : 'Promo code updated') : isAr ? 'تم إضافة كود الخصم' : 'Promo code added'
+    );
+    setPromoForm(EMPTY_PROMO_FORM);
+  };
+
+  const handleTogglePromoActive = async (promoId) => {
+    const currentList = settings.promoCodes || [];
+    const target = currentList.find((p) => p.id === promoId);
+    if (!target) return;
+    const nextActive = target.active === false;
+    const nextList = currentList.map((p) => (p.id === promoId ? { ...p, active: nextActive } : p));
+    await persistPromoList(
+      nextList,
+      nextActive ? (isAr ? 'تم تفعيل الكود' : 'Promo code activated') : isAr ? 'تم إيقاف الكود' : 'Promo code paused'
+    );
+  };
+
+  const handleDeletePromo = async (promoId) => {
+    const nextList = (settings.promoCodes || []).filter((p) => p.id !== promoId);
+    if (promoForm.id === promoId) {
+      setPromoForm(EMPTY_PROMO_FORM);
+    }
+    await persistPromoList(nextList, isAr ? 'تم حذف كود الخصم' : 'Promo code deleted');
+  };
+
+  const handleEditPromo = (promo) => {
+    setPromoForm({
+      id: promo.id,
+      code: promo.code,
+      discountPercent: String(promo.discountPercent),
+      active: promo.active !== false,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    await saveAdminSettings(settings);
-    setSettings((prev) => ({ ...prev, newPassword: '' }));
-    onProductsChanged();
-    showToast(isAr ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved');
+    try {
+      await saveAdminSettings(settings);
+      setSettings((prev) => ({ ...prev, newPassword: '' }));
+      onProductsChanged();
+      showToast(isAr ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved');
+    } catch {
+      showToast(isAr ? 'تعذر حفظ الإعدادات' : 'Could not save settings');
+    }
   };
 
   const copyAppsScript = () => {
@@ -232,6 +436,7 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
   };
 
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
+  const promoCodes = settings.promoCodes || [];
   const totalRevenue = orders
     .filter((o) => o.status !== 'cancelled')
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
@@ -355,6 +560,14 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
           </button>
           <button
             type="button"
+            className={`filter-pill ${tab === 'promos' ? 'active' : ''}`}
+            onClick={() => setTab('promos')}
+          >
+            <Tag size={15} />
+            <span>{isAr ? `أكواد الخصم (${promoCodes.length})` : `Promo Codes (${promoCodes.length})`}</span>
+          </button>
+          <button
+            type="button"
             className={`filter-pill ${tab === 'settings' ? 'active' : ''}`}
             onClick={() => setTab('settings')}
           >
@@ -450,26 +663,100 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                 </div>
 
                 <div className="form-field">
-                  <label>{isAr ? 'صورة المنتج' : 'Product Image'}</label>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-                    <label className="btn-outline" style={{ padding: '8px 14px', cursor: 'pointer', marginBottom: 0 }}>
-                      <Upload size={14} />
-                      <span>{uploading ? (isAr ? 'جاري الرفع...' : 'Uploading...') : isAr ? 'رفع صورة' : 'Upload File'}</span>
-                      <input type="file" accept="image/*" hidden onChange={handleImageUpload} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label style={{ marginBottom: 0 }}>
+                      {isAr
+                        ? `صور المنتج (${form.images.length} / ${MAX_PRODUCT_IMAGES})`
+                        : `Product Images (${form.images.length} / ${MAX_PRODUCT_IMAGES})`}
                     </label>
-                    {form.image && (
-                      <img
-                        src={form.image}
-                        alt="preview"
-                        style={{ width: 44, height: 54, objectFit: 'cover', border: '1px solid var(--border)' }}
-                      />
+                    {form.images.length > 0 && (
+                      <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                        {isAr ? 'أول صورة هي الرئيسية' : 'First image is main'}
+                      </span>
                     )}
                   </div>
-                  <input
-                    value={form.image}
-                    onChange={(e) => setForm({ ...form, image: e.target.value })}
-                    placeholder="/images/hoodie-charcoal.jpg"
-                  />
+
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
+                    <label
+                      className="btn-outline"
+                      style={{
+                        padding: '8px 14px',
+                        cursor: form.images.length >= MAX_PRODUCT_IMAGES ? 'not-allowed' : 'pointer',
+                        opacity: form.images.length >= MAX_PRODUCT_IMAGES ? 0.5 : 1,
+                        marginBottom: 0,
+                      }}
+                    >
+                      <Upload size={14} />
+                      <span>
+                        {uploading
+                          ? isAr
+                            ? 'جاري الرفع...'
+                            : 'Uploading...'
+                          : isAr
+                            ? 'رفع صور (حتى 10)'
+                            : 'Upload Photos (up to 10)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        hidden
+                        disabled={uploading || form.images.length >= MAX_PRODUCT_IMAGES}
+                        onChange={handleImageUpload}
+                      />
+                    </label>
+                  </div>
+
+                  {form.images.length > 0 && (
+                    <div className="admin-images-grid">
+                      {form.images.map((imgSrc, idx) => (
+                        <div key={`${idx}-${imgSrc.slice(0, 20)}`} className={`admin-image-tile ${idx === 0 ? 'main' : ''}`}>
+                          <img src={imgSrc} alt={`preview-${idx + 1}`} />
+                          {idx === 0 && (
+                            <span className="admin-image-main-tag">{isAr ? 'رئيسية' : 'Main'}</span>
+                          )}
+                          <div className="admin-image-actions">
+                            {idx !== 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleSetMainImage(idx)}
+                                title={isAr ? 'تعيين كصورة رئيسية' : 'Set as main image'}
+                                aria-label="Set main"
+                              >
+                                <Star size={12} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(idx)}
+                              title={isAr ? 'حذف الصورة' : 'Remove image'}
+                              aria-label="Remove image"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                    <input
+                      value={form.imageUrlInput}
+                      onChange={(e) => setForm({ ...form, imageUrlInput: e.target.value })}
+                      placeholder={isAr ? 'أو أضف رابط صورة واضغط إضافة...' : 'Or paste image URL...'}
+                      disabled={form.images.length >= MAX_PRODUCT_IMAGES}
+                    />
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
+                      onClick={handleAddImageUrl}
+                      disabled={!form.imageUrlInput.trim() || form.images.length >= MAX_PRODUCT_IMAGES}
+                    >
+                      {isAr ? 'إضافة' : 'Add'}
+                    </button>
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -508,6 +795,9 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                         <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
                           {p.price} {isAr ? 'ج.م' : 'EGP'} •{' '}
                           {p.soldOut ? (isAr ? 'نفذت الكمية (Sold Out)' : 'Sold Out') : (p.sizes || []).join(', ')}
+                          {p.images && p.images.length > 1 && (
+                            <> • {isAr ? `${p.images.length} صور` : `${p.images.length} photos`}</>
+                          )}
                         </p>
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -526,6 +816,152 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'promos' && (
+          <div className="admin-grid">
+            <div className="admin-card">
+              <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 6 }}>
+                {promoForm.id
+                  ? isAr
+                    ? 'تعديل كود الخصم'
+                    : 'Edit Promo Code'
+                  : isAr
+                    ? 'إضافة كود خصم جديد'
+                    : 'Add New Promo Code'}
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16 }}>
+                {isAr
+                  ? 'تحكم في أكواد الخصم ونسبة الخصم وتفعيلها أو إيقافها في أي وقت.'
+                  : 'Create and manage promo codes, discount percentages, and active status.'}
+              </p>
+
+              <form onSubmit={handleSavePromo}>
+                <div className="form-field">
+                  <label>{isAr ? 'كود الخصم (بالحروف الإنجليزية)' : 'Promo Code'}</label>
+                  <input
+                    required
+                    dir="ltr"
+                    value={promoForm.code}
+                    onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value.toUpperCase() })}
+                    placeholder="8ENWA15"
+                    style={{ textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.06em' }}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label>{isAr ? 'نسبة الخصم (%)' : 'Discount Percentage (%)'}</label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="1"
+                    value={promoForm.discountPercent}
+                    onChange={(e) => setPromoForm({ ...promoForm, discountPercent: e.target.value })}
+                    placeholder="15"
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label className="admin-check" style={{ marginTop: 4 }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(promoForm.active)}
+                      onChange={(e) => setPromoForm({ ...promoForm, active: e.target.checked })}
+                    />
+                    <span>{isAr ? 'الكود مفعل ومتاح للعملاء' : 'Active (available to customers)'}</span>
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button type="submit" className="btn-primary" style={{ flex: 1 }} disabled={savingPromo}>
+                    <Plus size={16} />
+                    <span>
+                      {promoForm.id
+                        ? isAr
+                          ? 'حفظ التعديل'
+                          : 'Save Changes'
+                        : isAr
+                          ? 'إضافة كود الخصم'
+                          : 'Add Promo Code'}
+                    </span>
+                  </button>
+                  {promoForm.id && (
+                    <button type="button" className="btn-outline" onClick={() => setPromoForm(EMPTY_PROMO_FORM)}>
+                      {isAr ? 'إلغاء' : 'Cancel'}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            <div className="admin-card">
+              <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>
+                {isAr ? 'أكواد الخصم الحالية' : 'Current Promo Codes'}
+              </h2>
+              {promoCodes.length === 0 ? (
+                <p style={{ color: 'var(--ink-muted)', padding: '24px 0' }}>
+                  {isAr
+                    ? 'لا توجد أكواد خصم حالياً. أضف أول كود خصم من النموذج الجانبي.'
+                    : 'No promo codes yet. Add your first code from the form.'}
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {promoCodes.map((promo) => {
+                    const isActive = promo.active !== false;
+                    return (
+                      <div key={promo.id} className="admin-list-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <span className="promo-code-chip" dir="ltr">
+                            {promo.code}
+                          </span>
+                          <span style={{ fontWeight: 700, fontSize: 14 }}>
+                            {isAr ? `خصم ${promo.discountPercent}%` : `${promo.discountPercent}% OFF`}
+                          </span>
+                          <span className={`promo-status-pill ${isActive ? 'active' : 'paused'}`}>
+                            {isActive ? (isAr ? 'مفعل' : 'Active') : isAr ? 'متوقف' : 'Paused'}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '6px 10px', fontSize: 12 }}
+                            onClick={() => handleTogglePromoActive(promo.id)}
+                            disabled={savingPromo}
+                            title={isActive ? (isAr ? 'إيقاف الكود' : 'Pause code') : isAr ? 'تفعيل الكود' : 'Activate code'}
+                          >
+                            <Power size={13} />
+                            <span>{isActive ? (isAr ? 'إيقاف' : 'Pause') : isAr ? 'تفعيل' : 'Enable'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => handleEditPromo(promo)}
+                            aria-label="Edit promo"
+                          >
+                            <Edit3 size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: 'var(--accent)' }}
+                            onClick={() => handleDeletePromo(promo.id)}
+                            disabled={savingPromo}
+                            aria-label="Delete promo"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -634,6 +1070,15 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                             <span>{item.price * item.qty} {isAr ? 'ج.م' : 'EGP'}</span>
                           </div>
                         ))}
+                        {order.discount > 0 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', color: '#2b6b3f' }}>
+                            <span>
+                              {isAr ? 'الخصم' : 'Discount'}
+                              {order.customer?.promoCode ? ` (${order.customer.promoCode})` : ''}
+                            </span>
+                            <span>-{order.discount} {isAr ? 'ج.م' : 'EGP'}</span>
+                          </div>
+                        )}
                         <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 8, fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
                           <span>{isAr ? 'الإجمالي شامل الشحن' : 'Total incl. shipping'}</span>
                           <span>{order.total} {isAr ? 'ج.م' : 'EGP'}</span>

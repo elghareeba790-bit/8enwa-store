@@ -1,21 +1,52 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Ruler, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Ruler, X } from 'lucide-react';
 
 export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCart, onOpenSizeChart }) {
   const [size, setSize] = useState('M');
   const [added, setAdded] = useState(false);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const touchStartX = useRef(null);
 
   useEffect(() => {
     if (product) {
       setSize(product.sizes?.[1] || product.sizes?.[0] || 'M');
       setAdded(false);
+      setActiveImageIdx(0);
     }
   }, [product]);
 
   if (!product) return null;
 
+  const isAr = lang === 'ar';
+  const images =
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : [product.image || '/images/hoodie-charcoal.jpg'];
+  const safeIdx = Math.min(activeImageIdx, images.length - 1);
+  const currentImage = images[safeIdx];
+
   const isSoldOut = Boolean(product.soldOut) || (Array.isArray(product.sizes) && product.sizes.length === 0);
   const sizes = isSoldOut ? [] : product.sizes || ['S', 'M', 'L', 'XL'];
+
+  const goNext = () => setActiveImageIdx((prev) => (prev + 1) % images.length);
+  const goPrev = () => setActiveImageIdx((prev) => (prev - 1 + images.length) % images.length);
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null || images.length <= 1) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+    const diff = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(diff) < 35) return;
+    if (diff < 0) {
+      isAr ? goPrev() : goNext();
+    } else {
+      isAr ? goNext() : goPrev();
+    }
+  };
 
   const handleAdd = () => {
     if (isSoldOut) return;
@@ -31,22 +62,67 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
           }}
         >
-          <div style={{ backgroundColor: 'var(--bg-card)', aspectRatio: '3 / 4', maxHeight: 540, overflow: 'hidden' }}>
-            <img
-              src={product.image}
-              alt={lang === 'ar' ? product.titleAr : product.titleEn}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
+          <div className="product-modal-gallery">
+            <div
+              className="product-modal-main-img"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              <img
+                src={currentImage}
+                alt={isAr ? product.titleAr : product.titleEn}
+              />
+
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="gallery-arrow-btn prev"
+                    onClick={isAr ? goNext : goPrev}
+                    aria-label={isAr ? 'الصورة السابقة' : 'Previous image'}
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="gallery-arrow-btn next"
+                    onClick={isAr ? goPrev : goNext}
+                    aria-label={isAr ? 'الصورة التالية' : 'Next image'}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                  <span className="gallery-counter">
+                    {safeIdx + 1} / {images.length}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {images.length > 1 && (
+              <div className="product-modal-thumbs">
+                {images.map((imgUrl, idx) => (
+                  <button
+                    key={`${idx}-${imgUrl.slice(0, 24)}`}
+                    type="button"
+                    className={`gallery-thumb-btn ${idx === safeIdx ? 'active' : ''}`}
+                    onClick={() => setActiveImageIdx(idx)}
+                    aria-label={`Photo ${idx + 1}`}
+                  >
+                    <img src={imgUrl} alt="" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div style={{ padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                 <p className="section-eyebrow" style={{ marginBottom: 8 }}>
-                  {lang === 'ar' ? product.gsmAr : product.gsm}
+                  {isAr ? product.gsmAr : product.gsm}
                 </p>
                 <button type="button" onClick={onClose} aria-label="Close">
                   <X size={20} />
@@ -54,13 +130,13 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
               </div>
 
               <h2 className="spotlight-title" style={{ fontSize: 26 }}>
-                {lang === 'ar' ? product.titleAr : product.titleEn}
+                {isAr ? product.titleAr : product.titleEn}
               </h2>
               <p className="spotlight-price">{formatPrice(product.price)}</p>
               <p className="tax-note">{t.spotlight.taxNote}</p>
               {(product.descAr || product.descEn) && (
                 <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginBottom: 20 }}>
-                  {lang === 'ar' ? product.descAr : product.descEn}
+                  {isAr ? product.descAr : product.descEn}
                 </p>
               )}
 
