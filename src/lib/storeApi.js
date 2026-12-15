@@ -96,9 +96,62 @@ function serializeBrandSettings(shippingFee, promoCodes) {
   });
 }
 
+export function normalizeProductColors(colors) {
+  if (!Array.isArray(colors)) return [];
+  const seen = new Set();
+  return colors
+    .map((c) => {
+      if (!c) return null;
+      const hex = String(c.hex || c.color || '').trim().toLowerCase();
+      const nameAr = String(c.nameAr || c.name || '').trim();
+      const nameEn = String(c.nameEn || c.nameAr || c.name || '').trim();
+      if (!hex && !nameAr && !nameEn) return null;
+      const validHex = /^#[0-9a-f]{3,8}$/i.test(hex) ? hex : '#1f2021';
+      const dedupeKey = `${validHex}__${nameAr.toLowerCase()}__${nameEn.toLowerCase()}`;
+      if (seen.has(dedupeKey)) return null;
+      seen.add(dedupeKey);
+      return {
+        hex: validHex,
+        nameAr: nameAr || nameEn || validHex,
+        nameEn: nameEn || nameAr || validHex,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function parseProductMeta(rawGsm) {
+  const defaultGsm = '480 GSM Heavyweight Egyptian Cotton';
+  if (typeof rawGsm === 'string' && rawGsm.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawGsm);
+      return {
+        gsm: parsed?.gsm || defaultGsm,
+        colors: normalizeProductColors(parsed?.colors),
+      };
+    } catch {
+      // Fallback to plain gsm string
+    }
+  }
+  return {
+    gsm: rawGsm || defaultGsm,
+    colors: [],
+  };
+}
+
+export function serializeProductMeta(gsm, colors) {
+  const cleanGsm = gsm || '480 GSM Heavyweight Egyptian Cotton';
+  const normalizedColors = normalizeProductColors(colors);
+  if (normalizedColors.length === 0) return cleanGsm;
+  return JSON.stringify({
+    gsm: cleanGsm,
+    colors: normalizedColors,
+  });
+}
+
 function mapProductFromDb(row) {
   const sizes = Array.isArray(row.sizes) ? row.sizes : ['S', 'M', 'L', 'XL'];
   const images = parseProductImages(row.image);
+  const { gsm, colors } = parseProductMeta(row.gsm);
   return {
     id: row.id,
     titleAr: row.title_ar,
@@ -107,8 +160,9 @@ function mapProductFromDb(row) {
     image: images[0],
     images,
     sizes,
+    colors,
     soldOut: sizes.length === 0,
-    gsm: row.gsm || '480 GSM Heavyweight Egyptian Cotton',
+    gsm,
     gsmAr: row.gsm_ar || 'قطن مصري ثقيل 480 جرام',
     descAr: row.desc_ar || '',
     descEn: row.desc_en || '',
@@ -176,6 +230,9 @@ export async function createOrder(payload) {
       titleAr: i.titleAr,
       titleEn: i.titleEn,
       size: i.size,
+      ...(i.colorAr ? { colorAr: i.colorAr } : {}),
+      ...(i.colorEn ? { colorEn: i.colorEn } : {}),
+      ...(i.colorHex ? { colorHex: i.colorHex } : {}),
       qty: Number(i.qty) || 1,
       price: Number(i.price) || 0,
     })),
@@ -266,7 +323,7 @@ export async function saveProduct(product, isEdit) {
     price: Number(product.price) || 0,
     image: serializeProductImages(product.images, product.image),
     sizes: product.sizes || ['S', 'M', 'L', 'XL'],
-    gsm: product.gsm || '480 GSM Heavyweight Egyptian Cotton',
+    gsm: serializeProductMeta(product.gsm, product.colors),
     gsm_ar: product.gsmAr || 'قطن مصري ثقيل 480 جرام',
     desc_ar: product.descAr || '',
     desc_en: product.descEn || '',
