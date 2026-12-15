@@ -83,8 +83,17 @@ export default function CartDrawer({
                       <Trash2 size={15} />
                     </button>
                   </div>
-                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '4px 0 10px' }}>
-                    {t.spotlight.size}: {item.size}
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '4px 0 10px', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span>{t.spotlight.size}: {item.size}</span>
+                    {(item.colorAr || item.colorEn) && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        • {t.spotlight.color}:{' '}
+                        {item.colorHex && (
+                          <span className="swatch-dot" style={{ backgroundColor: item.colorHex, width: 10, height: 10 }} />
+                        )}
+                        {lang === 'ar' ? item.colorAr || item.colorEn : item.colorEn || item.colorAr}
+                      </span>
+                    )}
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div className="qty-control">

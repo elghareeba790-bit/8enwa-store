@@ -35,6 +35,21 @@ import {
 
 const ALL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
+const PRESET_COLORS = [
+  { hex: '#141414', nameAr: 'أسود', nameEn: 'Black' },
+  { hex: '#2f3133', nameAr: 'فحمي', nameEn: 'Charcoal' },
+  { hex: '#ffffff', nameAr: 'أبيض', nameEn: 'White' },
+  { hex: '#f2efe9', nameAr: 'كريمي', nameEn: 'Cream' },
+  { hex: '#d6c7b2', nameAr: 'بيج', nameEn: 'Beige' },
+  { hex: '#9a9b9e', nameAr: 'رمادي', nameEn: 'Grey' },
+  { hex: '#1b263b', nameAr: 'كحلي', nameEn: 'Navy' },
+  { hex: '#4a5842', nameAr: 'زيتي', nameEn: 'Olive' },
+  { hex: '#6b1d24', nameAr: 'عنابي', nameEn: 'Burgundy' },
+  { hex: '#4e3629', nameAr: 'بني', nameEn: 'Brown' },
+  { hex: '#89b0d8', nameAr: 'أزرق فاتح', nameEn: 'Baby Blue' },
+  { hex: '#d4a5a5', nameAr: 'بينك', nameEn: 'Dusty Pink' },
+];
+
 const EMPTY_FORM = {
   id: null,
   titleAr: '',
@@ -45,6 +60,9 @@ const EMPTY_FORM = {
   descAr: '',
   descEn: '',
   sizes: ['S', 'M', 'L', 'XL'],
+  colors: [],
+  customColorHex: '#1f2021',
+  customColorName: '',
   soldOut: false,
   images: [],
   imageUrlInput: '',
@@ -237,6 +255,42 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
     });
   };
 
+  const togglePresetColor = (preset) => {
+    setForm((prev) => {
+      const exists = prev.colors.some((c) => c.hex.toLowerCase() === preset.hex.toLowerCase());
+      const next = exists
+        ? prev.colors.filter((c) => c.hex.toLowerCase() !== preset.hex.toLowerCase())
+        : [...prev.colors, preset];
+      return { ...prev, colors: next };
+    });
+  };
+
+  const handleAddCustomColor = () => {
+    const hex = String(form.customColorHex || '#1f2021').trim().toLowerCase();
+    const typedName = form.customColorName.trim();
+    const nameAr = typedName || (isAr ? 'لون مخصص' : 'Custom Color');
+    const nameEn = typedName || 'Custom Color';
+
+    setForm((prev) => {
+      const exists = prev.colors.some(
+        (c) => c.hex.toLowerCase() === hex && c.nameAr.toLowerCase() === nameAr.toLowerCase()
+      );
+      if (exists) return { ...prev, customColorName: '' };
+      return {
+        ...prev,
+        colors: [...prev.colors, { hex, nameAr, nameEn }],
+        customColorName: '',
+      };
+    });
+  };
+
+  const handleRemoveColor = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.filter((_, i) => i !== index),
+    }));
+  };
+
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     const extraUrl = form.imageUrlInput.trim();
@@ -258,6 +312,7 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       image: finalImages[0],
       images: finalImages,
       sizes: form.soldOut ? [] : form.sizes,
+      colors: form.colors,
     };
 
     const isEdit = Boolean(form.id);
@@ -289,6 +344,9 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
       descAr: prod.descAr || '',
       descEn: prod.descEn || '',
       sizes: prod.sizes && prod.sizes.length > 0 ? prod.sizes : ['S', 'M', 'L', 'XL'],
+      colors: Array.isArray(prod.colors) ? prod.colors : [],
+      customColorHex: '#1f2021',
+      customColorName: '',
       soldOut: Boolean(prod.soldOut) || (Array.isArray(prod.sizes) && prod.sizes.length === 0),
       images: existingImages,
       imageUrlInput: '',
@@ -637,6 +695,74 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                 </div>
 
                 <div className="form-field">
+                  <label>
+                    {isAr
+                      ? `ألوان المنتج (${form.colors.length})`
+                      : `Product Colors (${form.colors.length})`}
+                  </label>
+                  <div className="admin-color-presets">
+                    {PRESET_COLORS.map((preset) => {
+                      const active = form.colors.some(
+                        (c) => c.hex.toLowerCase() === preset.hex.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset.hex}
+                          type="button"
+                          className={`admin-color-preset-btn ${active ? 'active' : ''}`}
+                          onClick={() => togglePresetColor(preset)}
+                        >
+                          <span className="swatch-dot" style={{ backgroundColor: preset.hex }} />
+                          <span>{isAr ? preset.nameAr : preset.nameEn}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="admin-custom-color-row">
+                    <input
+                      type="color"
+                      value={form.customColorHex}
+                      onChange={(e) => setForm({ ...form, customColorHex: e.target.value })}
+                      title={isAr ? 'اختر درجة اللون' : 'Pick color'}
+                      aria-label={isAr ? 'اختر درجة اللون' : 'Pick color'}
+                    />
+                    <input
+                      type="text"
+                      value={form.customColorName}
+                      onChange={(e) => setForm({ ...form, customColorName: e.target.value })}
+                      placeholder={isAr ? 'اسم اللون (مثال: موف، سماوي...)' : 'Color name (e.g. Sage, Mauve...)'}
+                    />
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
+                      onClick={handleAddCustomColor}
+                    >
+                      {isAr ? 'إضافة لون' : 'Add Color'}
+                    </button>
+                  </div>
+
+                  {form.colors.length > 0 && (
+                    <div className="admin-selected-colors">
+                      {form.colors.map((c, idx) => (
+                        <span key={`${c.hex}-${idx}`} className="admin-selected-color-chip">
+                          <span className="swatch-dot" style={{ backgroundColor: c.hex }} />
+                          <span>{isAr ? c.nameAr : c.nameEn}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveColor(idx)}
+                            aria-label="Remove color"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="form-field">
                   <label className="admin-check" style={{ marginTop: 4 }}>
                     <input
                       type="checkbox"
@@ -799,6 +925,18 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                             <> • {isAr ? `${p.images.length} صور` : `${p.images.length} photos`}</>
                           )}
                         </p>
+                        {p.colors && p.colors.length > 0 && (
+                          <div className="product-color-dots" style={{ marginTop: 4 }}>
+                            {p.colors.map((c, idx) => (
+                              <span
+                                key={`${c.hex}-${idx}`}
+                                className="product-color-dot"
+                                style={{ backgroundColor: c.hex }}
+                                title={isAr ? c.nameAr : c.nameEn}
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button type="button" className="icon-btn" onClick={() => handleEditProduct(p)} aria-label="Edit">
@@ -1065,7 +1203,8 @@ export default function AdminDashboard({ lang, setLang, onBackToStore, onProduct
                         {(order.items || []).map((item, idx) => (
                           <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
                             <span>
-                              {isAr ? item.titleAr : item.titleEn} ({item.size}) × {item.qty}
+                              {isAr ? item.titleAr : item.titleEn} ({item.size}
+                              {item.colorAr || item.colorEn ? ` - ${isAr ? item.colorAr || item.colorEn : item.colorEn || item.colorAr}` : ''}) × {item.qty}
                             </span>
                             <span>{item.price * item.qty} {isAr ? 'ج.م' : 'EGP'}</span>
                           </div>

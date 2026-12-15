@@ -40,7 +40,10 @@ export default function CheckoutModal({
   const buildWhatsappUrl = (order) => {
     const waNumber = String(publicSettings?.whatsappNumber || '').replace(/[^\d]/g, '');
     const itemLines = (order.items || [])
-      .map((i) => `- ${i.titleAr || i.titleEn} (${i.size}) × ${i.qty}`)
+      .map((i) => {
+        const colorPart = i.colorAr || i.colorEn ? ` - ${i.colorAr || i.colorEn}` : '';
+        return `- ${i.titleAr || i.titleEn} (${i.size}${colorPart}) × ${i.qty}`;
+      })
       .join('\n');
     const paymentLabel =
       order.customer.payment === 'vodafoneCash' ? 'فودافون كاش (تم إرفاق صورة التحويل)' : 'الدفع عند الاستلام';

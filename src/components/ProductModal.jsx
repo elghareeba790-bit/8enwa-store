@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Ruler, X } from 'lucide-react';
 
 export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCart, onOpenSizeChart }) {
   const [size, setSize] = useState('M');
+  const [selectedColor, setSelectedColor] = useState(null);
   const [added, setAdded] = useState(false);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const touchStartX = useRef(null);
@@ -10,6 +11,7 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
   useEffect(() => {
     if (product) {
       setSize(product.sizes?.[1] || product.sizes?.[0] || 'M');
+      setSelectedColor(Array.isArray(product.colors) && product.colors.length > 0 ? product.colors[0] : null);
       setAdded(false);
       setActiveImageIdx(0);
     }
@@ -27,6 +29,8 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
 
   const isSoldOut = Boolean(product.soldOut) || (Array.isArray(product.sizes) && product.sizes.length === 0);
   const sizes = isSoldOut ? [] : product.sizes || ['S', 'M', 'L', 'XL'];
+  const colors = Array.isArray(product.colors) ? product.colors : [];
+  const activeColor = selectedColor || colors[0] || null;
 
   const goNext = () => setActiveImageIdx((prev) => (prev + 1) % images.length);
   const goPrev = () => setActiveImageIdx((prev) => (prev - 1 + images.length) % images.length);
@@ -50,7 +54,7 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
 
   const handleAdd = () => {
     if (isSoldOut) return;
-    onAddToCart(product, size);
+    onAddToCart(product, size, activeColor);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
   };
@@ -138,6 +142,38 @@ export function ProductModal({ product, onClose, lang, t, formatPrice, onAddToCa
                 <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginBottom: 20 }}>
                   {isAr ? product.descAr : product.descEn}
                 </p>
+              )}
+
+              {colors.length > 0 && (
+                <>
+                  <div className="option-label">
+                    <span>
+                      {t.spotlight.color}:{' '}
+                      <strong style={{ color: 'var(--ink-strong)' }}>
+                        {isAr ? activeColor?.nameAr : activeColor?.nameEn}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="swatches-row">
+                    {colors.map((c, idx) => {
+                      const isSelected =
+                        activeColor &&
+                        activeColor.hex?.toLowerCase() === c.hex?.toLowerCase() &&
+                        activeColor.nameAr === c.nameAr;
+                      return (
+                        <button
+                          key={`${c.hex}-${idx}`}
+                          type="button"
+                          className={`swatch-chip ${isSelected ? 'active' : ''}`}
+                          onClick={() => setSelectedColor(c)}
+                        >
+                          <span className="swatch-dot" style={{ backgroundColor: c.hex }} />
+                          <span>{isAr ? c.nameAr : c.nameEn}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
 
               <div className="option-label">
