@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ShoppingBag } from 'lucide-react';
 import Header from './components/Header';
 import HeroSlider from './components/HeroSlider';
 import CartDrawer from './components/CartDrawer';
@@ -17,10 +18,11 @@ export default function App() {
     whatsappNumber: '',
     vodafoneCashNumber: '',
     brandEmail: '',
+    promoCodes: [],
     siteConfig: {},
   });
   const [cart, setCart] = useState([]);
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState(null);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -41,6 +43,13 @@ export default function App() {
       ]);
       setProducts(prods);
       setPublicSettings(pubSettings);
+      setAppliedPromo((prev) => {
+        if (!prev) return null;
+        const match = (pubSettings.promoCodes || []).find(
+          (p) => p.active !== false && String(p.code).toUpperCase() === String(prev.code).toUpperCase()
+        );
+        return match ? { code: match.code, discountPercent: Number(match.discountPercent) } : null;
+      });
     } catch {
       // Ignore transient network errors on initial load
     }
@@ -131,7 +140,7 @@ export default function App() {
 
   const handleOrderComplete = () => {
     setCart([]);
-    setPromoApplied(false);
+    setAppliedPromo(null);
     loadStoreData();
   };
 
@@ -218,6 +227,11 @@ export default function App() {
                         {product.soldOut && (
                           <span className="product-badge sold-out">{t.catalog.soldOut}</span>
                         )}
+                        {product.images && product.images.length > 1 && (
+                          <span className="product-photos-badge">
+                            1/{product.images.length}
+                          </span>
+                        )}
                         <div className="product-quick-actions">
                           {!product.soldOut && (
                             <button
@@ -291,6 +305,20 @@ export default function App() {
         </footer>
       )}
 
+      {/* Mobile Floating Cart Button */}
+      {siteConfig.showCart !== false && (
+        <button
+          type="button"
+          className={`mobile-floating-cart ${cartCount > 0 ? 'has-items' : ''}`}
+          onClick={() => setIsCartOpen(true)}
+          aria-label={t.nav.cart}
+        >
+          <ShoppingBag size={18} />
+          <span>{t.nav.cart}</span>
+          <span className="mobile-floating-cart-badge">{cartCount}</span>
+        </button>
+      )}
+
       {/* Modals & Drawers */}
       <CartDrawer
         isOpen={isCartOpen}
@@ -301,8 +329,9 @@ export default function App() {
         lang={lang}
         t={t}
         formatPrice={formatPrice}
-        promoApplied={promoApplied}
-        onApplyPromo={setPromoApplied}
+        promoCodes={publicSettings.promoCodes || []}
+        appliedPromo={appliedPromo}
+        onApplyPromo={setAppliedPromo}
         onProceedCheckout={() => {
           setIsCartOpen(false);
           setIsCheckoutOpen(true);
@@ -313,7 +342,7 @@ export default function App() {
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
         items={cart}
-        promoApplied={promoApplied}
+        appliedPromo={appliedPromo}
         publicSettings={publicSettings}
         lang={lang}
         t={t}

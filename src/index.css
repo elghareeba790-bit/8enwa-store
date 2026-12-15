@@ -227,6 +227,24 @@ html[dir='rtl'] .nav-link {
   color: #ffffff;
 }
 
+.cart-trigger-btn {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background-color: var(--bg-soft);
+}
+
+.cart-trigger-btn:hover {
+  border-color: var(--ink-strong);
+  background-color: var(--ink-strong);
+  color: #ffffff;
+}
+
+.cart-trigger-btn:hover .cart-badge {
+  background-color: #ffffff;
+  color: var(--ink-strong);
+}
+
 .cart-badge {
   min-width: 18px;
   height: 18px;
@@ -239,6 +257,10 @@ html[dir='rtl'] .nav-link {
   align-items: center;
   justify-content: center;
   padding: 0 5px;
+}
+
+.mobile-floating-cart {
+  display: none;
 }
 
 .mobile-menu-btn {
@@ -1298,17 +1320,277 @@ body,
   overflow-x: hidden;
 }
 
+/* Product Multi-Image Gallery & Card Badge */
+.product-photos-badge {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  background-color: rgba(14, 15, 16, 0.76);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.product-modal-gallery {
+  background-color: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+}
+
+.product-modal-main-img {
+  position: relative;
+  background-color: var(--bg-card);
+  aspect-ratio: 3 / 4;
+  max-height: 480px;
+  overflow: hidden;
+}
+
+.product-modal-main-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gallery-arrow-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--ink-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  transition: transform var(--transition), background-color var(--transition);
+}
+
+.gallery-arrow-btn:hover {
+  background-color: var(--ink-strong);
+  color: #ffffff;
+}
+
+.gallery-arrow-btn.prev {
+  left: 10px;
+}
+
+.gallery-arrow-btn.next {
+  right: 10px;
+}
+
+.gallery-counter {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-end: 12px;
+  background-color: rgba(14, 15, 16, 0.78);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.product-modal-thumbs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  background-color: #ffffff;
+}
+
+.gallery-thumb-btn {
+  width: 54px;
+  height: 68px;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  overflow: hidden;
+  background-color: var(--bg-card);
+  opacity: 0.72;
+  transition: opacity var(--transition), border-color var(--transition);
+}
+
+.gallery-thumb-btn.active {
+  border-color: var(--ink-strong);
+  opacity: 1;
+}
+
+.gallery-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Admin Multi-Image Grid & Promo Badges */
+.admin-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.admin-image-tile {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  overflow: hidden;
+}
+
+.admin-image-tile.main {
+  border: 2px solid var(--ink-strong);
+}
+
+.admin-image-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-image-main-tag {
+  position: absolute;
+  bottom: 4px;
+  inset-inline-start: 4px;
+  background-color: var(--ink-strong);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.admin-image-actions {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.admin-image-actions button {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background-color: rgba(14, 15, 16, 0.8);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-image-actions button:hover {
+  background-color: var(--accent);
+}
+
+.promo-code-chip {
+  display: inline-block;
+  padding: 5px 12px;
+  background-color: var(--bg-soft);
+  border: 1px dashed var(--border-dark);
+  font-weight: 800;
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+}
+
+.promo-status-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.promo-status-pill.active {
+  background-color: #e6f4ea;
+  color: #1e6b34;
+}
+
+.promo-status-pill.paused {
+  background-color: #fce8e6;
+  color: var(--accent);
+}
+
 @media (max-width: 768px) {
-  .brand-logo {
-    font-size: 17px;
+  .container {
+    padding: 0 14px;
+  }
+  .header-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px;
+  }
+  .brand-logo {
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    gap: 5px;
+    justify-self: center;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
   }
   .brand-logo-ar {
-    font-size: 15px;
-    padding-inline-start: 6px;
+    font-size: 13px;
+    padding-inline-start: 5px;
   }
   .header-actions {
-    gap: 6px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .header-actions .icon-btn {
+    padding: 6px 7px;
+  }
+  .cart-trigger-btn {
+    background-color: var(--ink-strong);
+    color: #ffffff;
+    border-color: var(--ink-strong);
+    padding: 6px 10px !important;
+  }
+  .cart-trigger-btn .cart-badge {
+    background-color: #ffffff;
+    color: var(--ink-strong);
+    min-width: 17px;
+    height: 17px;
+    font-size: 10px;
+  }
+  .lang-pill {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .mobile-floating-cart {
+    position: fixed;
+    bottom: 18px;
+    inset-inline-end: 16px;
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background-color: var(--ink-strong);
+    color: #ffffff;
+    padding: 11px 16px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 700;
+    box-shadow: 0 10px 26px rgba(14, 15, 16, 0.3);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+  }
+  .mobile-floating-cart.has-items {
+    background-color: var(--accent);
+  }
+  .mobile-floating-cart-badge {
+    min-width: 21px;
+    height: 21px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    color: var(--ink-strong);
+    font-size: 11.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
   }
   .hero-section {
     min-height: 290px !important;
